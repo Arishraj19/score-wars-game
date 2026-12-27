@@ -205,187 +205,32 @@
     let canForceSkip = false;
     const rawValue = Number(power.value || 0);
 
-    switch (power.type) {
-      case 'ADD':
-      case 'BONUS': {
-        const delta = Math.trunc(rawValue);
-        for (const t of resolvedTargets) {
-          let after = t.score + delta;
-          let note = power.type === 'BONUS' ? 'Bonus points' : 'Points added';
-          if (!allowNeg && after < 0) {
-            after = 0;
-            note = 'Clamped to 0 (negatives disabled)';
-            warnings.push(`${t.name} score clamped to 0 (negative scores disabled).`);
-          }
-          changes.push(makeChange(t, after, note));
-        }
-        const names = resolvedTargets.map((t) => t.name).join(', ');
-        summary = `${delta >= 0 ? '+' : ''}${formatNum(delta)} ${power.type === 'BONUS' ? 'bonus' : 'pts'} to ${names}`;
-        break;
+    const powerCases = global.NPPowerCases || {};
+    const powerCase = powerCases[power.type];
+
+    if (!powerCase || typeof powerCase.simulate !== 'function') {
+      errors.push(`Unsupported power type: ${power.type}`);
+      canForceSkip = true;
+    } else {
+      const result = powerCase.simulate({
+        power,
+        actingTeam,
+        resolvedTargets,
+        selection,
+        spec,
+        allowNeg,
+        rawValue,
+        changes,
+        errors,
+        warnings,
+        makeChange,
+        formatNum,
+        reverseDigits,
+      });
+      if (result) {
+        if (result.summary) summary = result.summary;
+        if (result.canForceSkip) canForceSkip = true;
       }
-
-      case 'SUBTRACT': {
-        const amt = Math.abs(Math.trunc(rawValue));
-        for (const t of resolvedTargets) {
-          let after = t.score - amt;
-          let note = 'Points deducted';
-          if (!allowNeg && after < 0) {
-            after = 0;
-            note = `Clamped to 0 (shortfall ${formatNum(Math.abs(t.score - amt))})`;
-            warnings.push(`${t.name} clamped at 0 because negative scores are disabled.`);
-          }
-          changes.push(makeChange(t, after, note));
-        }
-        const names = resolvedTargets.map((t) => t.name).join(', ');
-        summary = `-${formatNum(amt)} pts from ${names}`;
-        break;
-      }
-
-      case 'RESET': {
-        let resetTo = Math.trunc(rawValue);
-        let clampedNote = '';
-        if (!allowNeg && resetTo < 0) {
-          resetTo = 0;
-          clampedNote = ' (clamped to 0)';
-          warnings.push('Negative reset value clamped to 0.');
-        }
-        for (const t of resolvedTargets) {
-          changes.push(makeChange(t, resetTo, `Score reset to ${formatNum(resetTo)}${clampedNote}`));
-        }
-        const names = resolvedTargets.map((t) => t.name).join(', ');
-        summary = `Reset ${names} score to ${formatNum(resetTo)}`;
-        break;
-      }
-
-      case 'REVERSE': {
-        for (const t of resolvedTargets) {
-          const rev = reverseDigits(t.score);
-          changes.push(makeChange(t, rev, `Digits reversed (${t.score} → ${rev})`));
-        }
-        if (resolvedTargets.length === 1) {
-          const c = changes[0];
-          summary = `Reversed ${c.teamName}: ${formatNum(c.before)} → ${formatNum(c.after)}`;
-        } else {
-          summary = `Reversed digits for ${resolvedTargets.length} team(s)`;
-        }
-        break;
-      }
-
-      case 'MULTIPLIER': {
-        const factor = Number(power.value);
-        for (const t of resolvedTargets) {
-          let after = Math.round(t.score * factor);
-          let note = `Multiplied by ×${factor}`;
-          if (!allowNeg && after < 0) {
-            after = 0;
-            note = `×${factor} clamped to 0`;
-            warnings.push(`${t.name} score clamped to 0 (negative scores disabled).`);
-          }
-          changes.push(makeChange(t, after, note));
-        }
-        const names = resolvedTargets.map((t) => t.name).join(', ');
-        summary = `Multiplied ${names} by ×${factor}`;
-        break;
-      }
-
-      case 'EXCHANGE': {
-        let teamA;
-        let teamB;
-        if (power.targetMode === 'TWO_TEAMS') {
-          teamA = resolvedTargets[0];
-          teamB = resolvedTargets[1];
-        } else {
-          teamA = actingTeam;
-          teamB = resolvedTargets[0];
-        }
-        if (!teamA || !teamB || teamA.id === teamB.id) {
-          errors.push('Exchange requires two different teams.');
-          canForceSkip = true;
-          break;
-        }
-        changes.push(makeChange(teamA, teamB.score, `Swapped with ${teamB.name}`));
-        changes.push(makeChange(teamB, teamA.score, `Swapped with ${teamA.name}`));
-        summary = `Exchanged scores between ${teamA.name} (${formatNum(teamA.score)}) and ${teamB.name} (${formatNum(teamB.score)})`;
-        break;
-      }
-
-      case 'STEAL': {
-        const target = resolvedTargets[0];
-        if (!target || target.id === actingTeam.id) {
-          errors.push('Steal requires selecting an opponent team.');
-          canForceSkip = true;
-          break;
-        }
-        const eligiblePoints = Math.max(0, target.score);
-        if (power.isFull) {
-          const amt = eligiblePoints;
-          if (amt === 0) {
-            warnings.push(`${target.name} has no positive points to steal (0 transferred).`);
-          }
-          changes.push(makeChange(target, target.score - amt, amt > 0 ? 'All eligible points stolen' : 'No positive points available'));
-          changes.push(makeChange(actingTeam, actingTeam.score + amt, amt > 0 ? `Stolen from ${target.name}` : 'No points gained'));
-          summary = `${actingTeam.name} stole FULL score (${formatNum(amt)}) from ${target.name}`;
-        } else {
-          const amt = Math.abs(Math.trunc(rawValue));
-          if (!allowNeg && target.score < amt) {
-            errors.push(
-              `Invalid steal: ${target.name} only has ${formatNum(target.score)} pts, which is less than ${formatNum(amt)} pts (negative scores are disabled).`
-            );
-            // Allow force skip if no eligible opponent has enough
-            const someoneCanPay = spec.eligible.some((t) => t.score >= amt);
-            if (!someoneCanPay) canForceSkip = true;
-            break;
-          }
-          changes.push(makeChange(target, target.score - amt, `Stolen by ${actingTeam.name}`));
-          changes.push(makeChange(actingTeam, actingTeam.score + amt, `Stolen from ${target.name}`));
-          summary = `${actingTeam.name} stole ${formatNum(amt)} from ${target.name}`;
-        }
-        break;
-      }
-
-      case 'TRANSFER': {
-        const target = resolvedTargets[0];
-        if (!target || target.id === actingTeam.id) {
-          errors.push('Transfer requires selecting another team.');
-          canForceSkip = true;
-          break;
-        }
-        const direction =
-          (selection && selection.transferDirection) || power.transferDirection || 'FROM_ACTING';
-        const fromTeam = direction === 'TO_ACTING' ? target : actingTeam;
-        const toTeam = direction === 'TO_ACTING' ? actingTeam : target;
-
-        if (power.isFull) {
-          const amt = Math.max(0, fromTeam.score);
-          if (amt === 0) {
-            warnings.push(`${fromTeam.name} has no positive points to transfer (0 moved).`);
-          }
-          changes.push(makeChange(fromTeam, fromTeam.score - amt, `Full score transferred to ${toTeam.name}`));
-          changes.push(makeChange(toTeam, toTeam.score + amt, `Full score received from ${fromTeam.name}`));
-          summary = `Transferred FULL score (${formatNum(amt)}) from ${fromTeam.name} → ${toTeam.name}`;
-        } else {
-          const amt = Math.abs(Math.trunc(rawValue));
-          if (!allowNeg && fromTeam.score < amt) {
-            errors.push(
-              `Invalid transfer: ${fromTeam.name} only has ${formatNum(fromTeam.score)} pts, cannot transfer ${formatNum(amt)} pts (enable negative scores in Settings to allow).`
-            );
-            const anyValid =
-              direction === 'TO_ACTING'
-                ? spec.eligible.some((t) => t.score >= amt)
-                : false;
-            if (!anyValid) canForceSkip = true;
-            break;
-          }
-          changes.push(makeChange(fromTeam, fromTeam.score - amt, `Transferred to ${toTeam.name}`));
-          changes.push(makeChange(toTeam, toTeam.score + amt, `Received from ${fromTeam.name}`));
-          summary = `Transferred ${formatNum(amt)} from ${fromTeam.name} → ${toTeam.name}`;
-        }
-        break;
-      }
-
-      default:
-        errors.push(`Unsupported power type: ${power.type}`);
-        canForceSkip = true;
     }
 
     return {

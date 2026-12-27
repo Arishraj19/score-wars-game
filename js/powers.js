@@ -12,125 +12,13 @@
     SUPER: 'SUPER',
   };
 
-  const POWER_TYPES = {
-    ADD: {
-      id: 'ADD',
-      label: 'ADD',
-      title: 'Add Points',
-      icon: 'plus-circle',
-      accent: 'blue',
-      defaultValue: 5000,
-      defaultTargetMode: 'SELF',
-      needsValue: true,
-      supportsFull: false,
-      valueLabel: 'Points to Add',
-      hint: 'Adds the specified point value to target team(s).',
-    },
-    SUBTRACT: {
-      id: 'SUBTRACT',
-      label: 'SUBTRACT',
-      title: 'Subtract Points',
-      icon: 'minus-circle',
-      accent: 'orange',
-      defaultValue: 3000,
-      defaultTargetMode: 'SELF',
-      needsValue: true,
-      supportsFull: false,
-      valueLabel: 'Points to Subtract',
-      hint: 'Deducts points from target team(s). Respects negative-score rule.',
-    },
-    EXCHANGE: {
-      id: 'EXCHANGE',
-      label: 'EXCHANGE',
-      title: 'Score Exchange',
-      icon: 'repeat',
-      accent: 'gold',
-      defaultValue: 0,
-      defaultTargetMode: 'SINGLE_OTHER',
-      needsValue: false,
-      supportsFull: false,
-      valueLabel: 'Not Required',
-      hint: 'Swaps total scores between two selected teams.',
-    },
-    TRANSFER: {
-      id: 'TRANSFER',
-      label: 'TRANSFER',
-      title: 'Score Transfer',
-      icon: 'arrow-left-right',
-      accent: 'purple',
-      defaultValue: 2500,
-      defaultTargetMode: 'SINGLE_OTHER',
-      needsValue: true,
-      supportsFull: true,
-      valueLabel: 'Transfer Amount',
-      hint: 'Moves points from one team to another (fixed amount or full score).',
-    },
-    REVERSE: {
-      id: 'REVERSE',
-      label: 'REVERSE',
-      title: 'Power Reversal',
-      icon: 'refresh-cw',
-      accent: 'gold',
-      defaultValue: 0,
-      defaultTargetMode: 'SINGLE_ANY',
-      needsValue: false,
-      supportsFull: false,
-      valueLabel: 'Not Required',
-      hint: 'Reverses the digits of the selected team score (e.g. 1234 → 4321).',
-    },
-    RESET: {
-      id: 'RESET',
-      label: 'RESET',
-      title: 'Team Reset',
-      icon: 'rotate-ccw',
-      accent: 'orange',
-      defaultValue: 0,
-      defaultTargetMode: 'SINGLE_OTHER',
-      needsValue: true,
-      supportsFull: false,
-      valueLabel: 'Reset Score To',
-      hint: 'Sets the selected team score to zero (or custom reset value).',
-    },
-    STEAL: {
-      id: 'STEAL',
-      label: 'STEAL',
-      title: 'Score Steal',
-      icon: 'zap',
-      accent: 'gold',
-      defaultValue: 3000,
-      defaultTargetMode: 'SINGLE_OTHER',
-      needsValue: true,
-      supportsFull: true,
-      valueLabel: 'Amount to Steal',
-      hint: 'Steals points (or ALL eligible points) from a chosen opponent.',
-    },
-    MULTIPLIER: {
-      id: 'MULTIPLIER',
-      label: 'MULTIPLIER',
-      title: 'Score Multiplier',
-      icon: 'trending-up',
-      accent: 'purple',
-      defaultValue: 2,
-      defaultTargetMode: 'SELF',
-      needsValue: true,
-      supportsFull: false,
-      valueLabel: 'Multiplier Factor (e.g. 2, 1.5, 0.5)',
-      hint: 'Multiplies the target team score by the given factor (rounded to integer).',
-    },
-    BONUS: {
-      id: 'BONUS',
-      label: 'BONUS',
-      title: 'Team Bonus',
-      icon: 'gift',
-      accent: 'blue',
-      defaultValue: 4000,
-      defaultTargetMode: 'SELF',
-      needsValue: true,
-      supportsFull: false,
-      valueLabel: 'Bonus Points',
-      hint: 'Awards bonus points to self, selected teams, leader, last place, or all.',
-    },
-  };
+  const POWER_CASES = global.NPPowerCases || {};
+  const POWER_TYPES = {};
+  for (const key of Object.keys(POWER_CASES)) {
+    if (POWER_CASES[key] && POWER_CASES[key].meta) {
+      POWER_TYPES[key] = POWER_CASES[key].meta;
+    }
+  }
 
   const TARGET_MODES = [
     { id: 'SELF', label: 'Acting Team (Self)' },
@@ -444,27 +332,11 @@
   function formatPowerBadge(power) {
     if (!power) return '';
     if (power.isCleared) return 'NONE';
-    switch (power.type) {
-      case 'ADD':
-      case 'BONUS':
-        return `${power.value >= 0 ? '+' : ''}${formatNum(power.value)}`;
-      case 'SUBTRACT':
-        return `-${formatNum(Math.abs(power.value))}`;
-      case 'TRANSFER':
-        return power.isFull ? 'FULL MOVE' : `⇄ ${formatNum(Math.abs(power.value))}`;
-      case 'STEAL':
-        return power.isFull ? 'FULL STEAL' : `STEAL ${formatNum(Math.abs(power.value))}`;
-      case 'EXCHANGE':
-        return 'SWAP';
-      case 'REVERSE':
-        return 'REVERSE';
-      case 'RESET':
-        return `→ ${formatNum(power.value)}`;
-      case 'MULTIPLIER':
-        return `×${power.value}`;
-      default:
-        return power.type;
+    const powerCase = POWER_CASES[power.type];
+    if (powerCase && typeof powerCase.formatBadge === 'function') {
+      return powerCase.formatBadge(power, formatNum);
     }
+    return power.type;
   }
 
   function formatNum(n) {
@@ -485,15 +357,13 @@
 
   function validatePower(power) {
     const errors = [];
-    if (!POWER_TYPES[power.type]) errors.push('Invalid power type.');
-    if (power.type === 'MULTIPLIER' && (Number.isNaN(Number(power.value)) || Number(power.value) < -100 || Number(power.value) > 100)) {
-      errors.push('Multiplier must be a number between -100 and 100.');
+    const powerCase = POWER_CASES[power.type];
+    if (!powerCase || !POWER_TYPES[power.type]) {
+      errors.push('Invalid power type.');
+      return errors;
     }
-    if ((power.type === 'ADD' || power.type === 'SUBTRACT' || power.type === 'BONUS') && Number.isNaN(Number(power.value))) {
-      errors.push('Point value must be a valid number.');
-    }
-    if ((power.type === 'TRANSFER' || power.type === 'STEAL') && !power.isFull && (Number(power.value) < 0 || Number.isNaN(Number(power.value)))) {
-      errors.push('Transfer/Steal amount must be 0 or positive (or enable Full Score).');
+    if (typeof powerCase.validate === 'function') {
+      errors.push(...powerCase.validate(power));
     }
     return errors;
   }

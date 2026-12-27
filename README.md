@@ -88,8 +88,18 @@ SCORE WARS GAME/
 ├── css/
 │   └── style.css       # Dark neon theme, glassmorphism, 3D flip & responsive layouts
 ├── js/
+│   ├── power-cases/    # Individual power type handlers (meta, badge, validate, simulate)
+│   │   ├── add.js
+│   │   ├── subtract.js
+│   │   ├── exchange.js
+│   │   ├── transfer.js
+│   │   ├── reverse.js
+│   │   ├── reset.js
+│   │   ├── steal.js
+│   │   ├── multiplier.js
+│   │   └── bonus.js
 │   ├── storage.js      # localStorage auto-save, named snapshots, JSON export/import
-│   ├── powers.js       # 9 power type definitions, 60-tile default preset, CRUD helpers
+│   ├── powers.js       # 60-tile default preset, CRUD helpers, power-case registry bridge
 │   ├── shuffle.js      # Fisher-Yates shuffle, category separation, integrity verifier
 │   ├── scoring.js      # Pure simulation, validation, idempotent apply, undo & stats
 │   ├── game.js         # Centralized game state, teams, turn order, lock & lifecycle
@@ -228,12 +238,11 @@ Managed by `js/storage.js`:
 
 ## How to Add New Powers
 
-1. **Register the type in `js/powers.js`:** Add a new entry to `POWER_TYPES` with `id`, `label`, `title`, `icon`, `defaultValue`, `defaultTargetMode`, `needsValue`, `supportsFull`, `valueLabel`, and `hint`.
-2. **Add an icon (if new) in `js/app.js`:** Add the SVG path markup to the `ICONS` map.
-3. **Add calculation logic in `js/scoring.js`:** Add a `case 'YOUR_TYPE':` block inside `simulateAction()` that computes `changes` via `makeChange(team, afterScore, note)` and sets `summary`.
-4. **Update badge formatting in `js/powers.js`:** Add a `case 'YOUR_TYPE':` in `formatPowerBadge()`.
-5. **Add a filter option in `index.html`:** Append `<option value="YOUR_TYPE">YOUR_TYPE</option>` to `#powerFilterType`.
-6. *(Optional)* Add a preset card to `QUICK_TEMPLATES` in `js/powers.js` so admins can apply it in one click.
+1. **Create a new file in `js/power-cases/`** (e.g., `js/power-cases/your-type.js`) that registers `{ meta, formatBadge, validate, simulate }` on `global.NPPowerCases`.
+2. **Load the script in `index.html`** alongside the other `js/power-cases/*.js` files before `js/powers.js`.
+3. **Add an icon (if new) in `js/app.js`:** Add the SVG path markup to the `ICONS` map.
+4. **Add a filter option in `index.html`:** Append `<option value="YOUR_TYPE">YOUR_TYPE</option>` to `#powerFilterType`.
+5. *(Optional)* Add a preset card to `QUICK_TEMPLATES` in `js/powers.js` so admins can apply it in one click.
 
 ---
 
