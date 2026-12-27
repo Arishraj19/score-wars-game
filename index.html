@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUMBER POWER — Team Strategy Game</title>
+  <meta name="description" content="NUMBER POWER is a modern, configurable team-based strategy game with 60 mystery power tiles, Admin Power Editor, intelligent shuffle, animated 3D reveals, and a reliable score engine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="bg-orb bg-orb-blue" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-purple" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-gold" aria-hidden="true"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0" title="Go to Game Board">
+        <div class="brand-logo" aria-hidden="true">
+          <span class="logo-icon" data-icon="zap"></span>
+        </div>
+        <div class="brand-text">
+          <h1 id="headerGameName">NUMBER POWER</h1>
+          <div class="brand-meta">
+            <span id="gameStatusPill" class="status-pill status-setup">SETUP</span>
+            <span id="saveIndicator" class="save-indicator">Auto-saved</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-view="board" id="navBoard">
+          <span data-icon="grid"></span><span>Board</span>
+        </button>
+        <button class="nav-btn" data-view="admin" id="navAdmin">
+          <span data-icon="sliders"></span><span>Admin</span>
+        </button>
+        <button class="nav-btn" data-view="history" id="navHistory">
+          <span data-icon="history"></span><span>History</span>
+          <span class="nav-badge" id="historyCountBadge">0</span>
+        </button>
+        <button class="nav-btn" data-view="storage" id="navStorage">
+          <span data-icon="database"></span><span>Saves</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="btn btn-sm btn-ghost" id="btnQuickUndo" title="Undo Last Action">
+          <span data-icon="undo"></span><span class="hide-sm">Undo</span>
+        </button>
+        <button class="btn btn-sm btn-primary" id="btnStartOrNew">
+          <span data-icon="play"></span><span>Start Game</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ==================== BOARD VIEW ==================== -->
+    <section id="view-board" class="view active" aria-label="Game Board">
+      <!-- Active Turn & Match Telemetry Strip -->
+      <div class="telemetry-strip">
+        <div class="turn-spotlight" id="turnSpotlight">
+          <div class="turn-dot" id="turnDot"></div>
+          <div class="turn-info">
+            <span class="turn-label">CURRENT TURN • #<span id="turnNumberDisplay">1</span></span>
+            <div class="turn-team-row">
+              <strong id="turnTeamName">Team 1</strong>
+              <span class="turn-team-score mono" id="turnTeamScore">0</span>
+            </div>
+          </div>
+          <div class="turn-controls">
+            <button class="btn-icon" id="btnPrevTurn" title="Previous Team"><span data-icon="chevron-left"></span></button>
+            <button class="btn-icon" id="btnNextTurn" title="Skip / Next Team"><span data-icon="chevron-right"></span></button>
+          </div>
+        </div>
+
+        <div class="stat-chips">
+          <div class="stat-chip">
+            <span class="stat-chip-label">PROGRESS</span>
+            <strong class="mono" id="statProgress">0 / 60</strong>
+          </div>
+          <div class="stat-chip stat-blue">
+            <span class="stat-chip-label">NORMAL LEFT</span>
+            <strong class="mono" id="statNormalLeft">45</strong>
+          </div>
+          <div class="stat-chip stat-gold">
+            <span class="stat-chip-label">SUPER LEFT</span>
+            <strong class="mono" id="statSuperLeft">15</strong>
+          </div>
+          <div class="stat-chip stat-purple">
+            <span class="stat-chip-label">LEADER</span>
+            <strong id="statLeader">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Setup Notice Banner (only in setup mode) -->
+      <div id="setupBanner" class="banner banner-info">
+        <div class="banner-body">
+          <span class="banner-icon" data-icon="sparkles"></span>
+          <div>
+            <strong>Setup Mode Active</strong> — Customize teams, edit powers, or shuffle the 60 tiles in <button class="link-btn" data-goto="admin">Admin</button>. Click <strong>Start Game</strong> to lock configuration and begin!
+          </div>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-sm btn-gold-outline" id="btnBannerShuffle"><span data-icon="shuffle"></span>Shuffle Powers</button>
+          <button class="btn btn-sm btn-primary" id="btnBannerStart"><span data-icon="play"></span>Start Game</button>
+        </div>
+      </div>
+
+      <!-- Winner Banner (only when ended) -->
+      <div id="endedBanner" class="banner banner-gold hidden">
+        <div class="banner-body">
+          <span class="banner-icon" data-icon="trophy"></span>
+          <div>
+            <strong id="endedBannerTitle">Game Complete!</strong>
+            <span id="endedBannerSub"> All powers resolved.</span>
+          </div>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-sm btn-gold" id="btnShowWinnerModal"><span data-icon="trophy"></span>Show Podium</button>
+          <button class="btn btn-sm btn-ghost" id="btnEndedNewGame"><span data-icon="rotate-ccw"></span>New Game</button>
+        </div>
+      </div>
+
+      <div class="board-layout">
+        <!-- 1-60 Number Grid Panel -->
+        <div class="panel grid-panel">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <h2>Power Grid <span class="muted">1–60</span></h2>
+              <div class="grid-legend" id="gridLegend">
+                <span class="legend-item"><i class="dot-blue"></i>Normal</span>
+                <span class="legend-item"><i class="dot-gold"></i>Super</span>
+                <span class="legend-item"><i class="dot-used"></i>Used</span>
+              </div>
+            </div>
+            <div class="panel-controls">
+              <label class="toggle-chip" title="Toggle showing Normal/Super indicators on unopened numbers">
+                <input type="checkbox" id="toggleShowCategory" />
+                <span>Show Tiers</span>
+              </label>
+              <button class="btn btn-sm btn-ghost" id="btnEndGameEarly" title="End Game & Show Winner">
+                <span data-icon="flag"></span><span class="hide-sm">End Game</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="number-grid" id="numberGrid" role="grid" aria-label="Number Power Grid 1 to 60"></div>
+        </div>
+
+        <!-- Right Rail: Live Scoreboard & Recent Actions -->
+        <aside class="board-sidebar">
+          <div class="panel scoreboard-panel">
+            <div class="panel-header">
+              <h2><span data-icon="trophy"></span>Scoreboard</h2>
+              <button class="btn btn-xs btn-ghost" id="btnToggleSort" title="Switch between Rank and Turn Order">
+                <span id="sortModeLabel">Rank</span>
+              </button>
+            </div>
+            <div class="scoreboard-list" id="scoreboardList"></div>
+          </div>
+
+          <div class="panel recent-panel">
+            <div class="panel-header">
+              <h2><span data-icon="activity"></span>Recent Actions</h2>
+              <button class="link-btn" data-goto="history">View all</button>
+            </div>
+            <div class="recent-list" id="recentActionsList"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN VIEW ==================== -->
+    <section id="view-admin" class="view" aria-label="Admin Control Center">
+      <div id="adminLockBanner" class="banner banner-warn hidden">
+        <div class="banner-body">
+          <span class="banner-icon" data-icon="lock"></span>
+          <div>
+            <strong>Configuration Locked</strong> — Gameplay is in progress. Power edits, shuffling, and team removal are locked to keep the match fair.
+          </div>
+        </div>
+        <div class="banner-actions">
+          <button class="btn btn-sm btn-ghost" id="btnAdminResetMatch"><span data-icon="rotate-ccw"></span>Reset Match to Edit</button>
+        </div>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="subtab-bar">
+        <button class="subtab active" data-admintab="teams"><span data-icon="users"></span>Teams &amp; Turns</button>
+        <button class="subtab" data-admintab="powers"><span data-icon="sparkles"></span>Power Editor (60)</button>
+        <button class="subtab" data-admintab="shuffle"><span data-icon="shuffle"></span>Power Shuffle</button>
+        <button class="subtab" data-admintab="settings"><span data-icon="settings"></span>Game Rules</button>
+      </div>
+
+      <!-- Admin Tab: Teams & Turn Order -->
+      <div class="admintab-panel active" id="admintab-teams">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Teams &amp; Turn Order</h2>
+              <p class="panel-sub">Configure 2–10 teams with custom names, colors, starting scores, and turn sequence.</p>
+            </div>
+            <div class="panel-controls">
+              <button class="btn btn-sm btn-ghost" id="btnShuffleTurns"><span data-icon="shuffle"></span>Shuffle Order</button>
+              <button class="btn btn-sm btn-primary" id="btnAddTeam"><span data-icon="plus"></span>Add Team</button>
+            </div>
+          </div>
+          <div class="teams-editor-list" id="teamsEditorList"></div>
+        </div>
+      </div>
+
+      <!-- Admin Tab: Power Editor (60 Numbers) -->
+      <div class="admintab-panel" id="admintab-powers">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Admin Power Editor</h2>
+              <p class="panel-sub">Edit, duplicate, clear, or reset all 60 number powers. <span id="powerSummaryCounts" class="mono"></span></p>
+            </div>
+            <div class="panel-controls">
+              <button class="btn btn-sm btn-ghost" id="btnResetAllPowers"><span data-icon="rotate-ccw"></span>Reset All 60</button>
+              <button class="btn btn-sm btn-gold-outline" id="btnGoShuffleTab"><span data-icon="shuffle"></span>Shuffle</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <div class="search-box">
+              <span data-icon="search"></span>
+              <input type="text" id="powerSearchInput" placeholder="Search #, name, or description..." />
+            </div>
+            <select id="powerFilterCategory" aria-label="Filter by category">
+              <option value="ALL">All Categories</option>
+              <option value="NORMAL">Normal Powers</option>
+              <option value="SUPER">Super Powers</option>
+            </select>
+            <select id="powerFilterType" aria-label="Filter by type">
+              <option value="ALL">All Types</option>
+              <option value="ADD">ADD</option>
+              <option value="SUBTRACT">SUBTRACT</option>
+              <option value="EXCHANGE">EXCHANGE</option>
+              <option value="TRANSFER">TRANSFER</option>
+              <option value="REVERSE">REVERSE</option>
+              <option value="RESET">RESET</option>
+              <option value="STEAL">STEAL</option>
+              <option value="MULTIPLIER">MULTIPLIER</option>
+              <option value="BONUS">BONUS</option>
+            </select>
+            <select id="powerFilterStatus" aria-label="Filter by tile status">
+              <option value="ALL">All Statuses</option>
+              <option value="AVAILABLE">Available</option>
+              <option value="USED">Used</option>
+              <option value="CLEARED">Cleared / None</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table" id="powersTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Category</th>
+                  <th>Power</th>
+                  <th>Type</th>
+                  <th>Effect / Value</th>
+                  <th>Target</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="powersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Tab: Intelligent Power Shuffle -->
+      <div class="admintab-panel" id="admintab-shuffle">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Intelligent Power Shuffle</h2>
+              <p class="panel-sub">Redistributes all 60 configured powers without losing or duplicating a single power.</p>
+            </div>
+          </div>
+
+          <div class="shuffle-controls-card">
+            <div class="shuffle-options">
+              <label class="switch-row">
+                <input type="checkbox" id="shuffleMixToggle" />
+                <div>
+                  <strong>Allow Category Mixing (Normal ↔ Super)</strong>
+                  <p class="muted-sm">When OFF (default), NORMAL powers stay in NORMAL slots and SUPER powers stay in SUPER slots.</p>
+                </div>
+              </label>
+            </div>
+            <div class="shuffle-action-btns">
+              <button class="btn btn-gold" id="btnPreviewShuffle">
+                <span data-icon="shuffle"></span><span id="btnPreviewShuffleLabel">Generate Shuffle Preview</span>
+              </button>
+              <button class="btn btn-primary hidden" id="btnConfirmShuffle">
+                <span data-icon="check"></span>Confirm &amp; Apply Shuffle
+              </button>
+              <button class="btn btn-ghost hidden" id="btnDiscardShuffle">Discard</button>
+            </div>
+          </div>
+
+          <div id="shufflePreviewArea" class="hidden">
+            <div class="integrity-banner" id="shuffleIntegrityBanner"></div>
+            <div class="shuffle-preview-toolbar">
+              <div class="btn-group">
+                <button class="btn btn-xs btn-ghost active" id="shuffleViewChanged">Changed Only</button>
+                <button class="btn btn-xs btn-ghost" id="shuffleViewAll">All 60 Tiles</button>
+              </div>
+              <span class="muted-sm" id="shuffleDiffSummary"></span>
+            </div>
+            <div class="table-wrap shuffle-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tile #</th>
+                    <th>Before</th>
+                    <th></th>
+                    <th>After (Preview)</th>
+                  </tr>
+                </thead>
+                <tbody id="shufflePreviewBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Tab: Game Rules & Settings -->
+      <div class="admintab-panel" id="admintab-settings">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Game Settings &amp; Rules</h2>
+              <p class="panel-sub">Fine-tune scoring constraints, visibility, and turn automation.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="setting-card">
+              <label for="settingGameName" class="field-label">Game Title</label>
+              <input type="text" id="settingGameName" class="input" maxlength="40" placeholder="NUMBER POWER" />
+              <p class="muted-sm">Displayed in the top header and exported JSON backups.</p>
+            </div>
+
+            <div class="setting-card">
+              <label class="switch-row">
+                <input type="checkbox" id="settingAllowNegative" />
+                <div>
+                  <strong>Allow Negative Scores &amp; Transfers</strong>
+                  <p class="muted-sm">Off by default. Prevents transfers/steals that drop a team below 0 and clamps subtractions at 0.</p>
+                </div>
+              </label>
+            </div>
+
+            <div class="setting-card">
+              <label class="switch-row">
+                <input type="checkbox" id="settingShowCategory" />
+                <div>
+                  <strong>Show Normal / Super Indicators on Grid</strong>
+                  <p class="muted-sm">Displays subtle blue (Normal) and gold (Super) cues on unopened tiles. Turn off for blind mystery mode.</p>
+                </div>
+              </label>
+            </div>
+
+            <div class="setting-card">
+              <label class="switch-row">
+                <input type="checkbox" id="settingAutoAdvance" />
+                <div>
+                  <strong>Auto-Advance Turn After Power</strong>
+                  <p class="muted-sm">Automatically rotates to the next team after confirming a revealed power.</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="danger-zone">
+            <div>
+              <h3>Match &amp; Board Controls</h3>
+              <p class="muted-sm">Safely reset current match progress or launch a fresh shuffled game.</p>
+            </div>
+            <div class="danger-actions">
+              <button class="btn btn-sm btn-ghost" id="btnUnlockSetup"><span data-icon="unlock"></span>Unlock Setup</button>
+              <button class="btn btn-sm btn-orange-outline" id="btnResetMatchOnly"><span data-icon="rotate-ccw"></span>Reset Match</button>
+              <button class="btn btn-sm btn-danger" id="btnFactoryReset"><span data-icon="trash"></span>Factory Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HISTORY VIEW ==================== -->
+    <section id="view-history" class="view" aria-label="Transaction History">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Game History &amp; Score Ledger</h2>
+            <p class="panel-sub">Every number picked, power triggered, target team, and exact score delta with timestamp.</p>
+          </div>
+          <div class="panel-controls">
+            <button class="btn btn-sm btn-ghost" id="btnHistoryUndo"><span data-icon="undo"></span>Undo Last Action</button>
+            <button class="btn btn-sm btn-ghost" id="btnExportHistory"><span data-icon="download"></span>Export JSON</button>
+          </div>
+        </div>
+
+        <div class="stats-row" id="historyStatsRow"></div>
+
+        <div class="filter-bar">
+          <div class="search-box">
+            <span data-icon="search"></span>
+            <input type="text" id="historySearchInput" placeholder="Search team, power, or tile #..." />
+          </div>
+          <select id="historyFilterCategory" aria-label="Filter history by category">
+            <option value="ALL">All Categories</option>
+            <option value="NORMAL">Normal Powers</option>
+            <option value="SUPER">Super Powers</option>
+          </select>
+        </div>
+
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- ==================== STORAGE / SAVES VIEW ==================== -->
+    <section id="view-storage" class="view" aria-label="Save, Load, Export and Import">
+      <div class="storage-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Save &amp; Load Games</h2>
+              <p class="panel-sub">Your current match auto-saves to localStorage after every action. Create manual snapshots below.</p>
+            </div>
+          </div>
+          <div class="save-create-row">
+            <input type="text" id="saveNameInput" class="input" placeholder="e.g. Finals Round 2..." maxlength="48" />
+            <button class="btn btn-primary" id="btnCreateSave"><span data-icon="save"></span>Save Snapshot</button>
+          </div>
+          <div class="saves-list" id="savesList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Backup, Export &amp; New Game</h2>
+              <p class="panel-sub">Transfer configurations or full match states between devices using JSON files.</p>
+            </div>
+          </div>
+          <div class="backup-actions">
+            <button class="action-tile" id="btnNewGameModal">
+              <span class="action-tile-icon accent-blue" data-icon="sparkles"></span>
+              <div>
+                <strong>New Game</strong>
+                <span>Reset scores &amp; selections, optionally shuffle all 60 powers.</span>
+              </div>
+            </button>
+            <button class="action-tile" id="btnExportConfig">
+              <span class="action-tile-icon accent-purple" data-icon="download"></span>
+              <div>
+                <strong>Export Configuration</strong>
+                <span>Download teams, settings, and all 60 power definitions.</span>
+              </div>
+            </button>
+            <button class="action-tile" id="btnExportFull">
+              <span class="action-tile-icon accent-gold" data-icon="file-json"></span>
+              <div>
+                <strong>Export Full Game State</strong>
+                <span>Download complete match including scores, used tiles, and history.</span>
+              </div>
+            </button>
+            <label class="action-tile" for="importFileInput">
+              <span class="action-tile-icon accent-orange" data-icon="upload"></span>
+              <div>
+                <strong>Import JSON File</strong>
+                <span>Restore a saved configuration or full match backup.</span>
+              </div>
+              <input type="file" id="importFileInput" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 3D REVEAL MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="revealModal" role="dialog" aria-modal="true" aria-labelledby="revealModalTitle">
+    <div class="modal-card reveal-modal-card">
+      <div class="reveal-header">
+        <div class="reveal-acting-pill">
+          <span class="color-dot" id="revealActingDot"></span>
+          <span id="revealActingTeamName">Team</span>
+          <span class="muted">selecting</span>
+          <strong class="mono" id="revealTileBadge">#1</strong>
+        </div>
+        <button class="btn-icon" id="btnRevealClose" title="Cancel before flipping">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+
+      <div class="flip-stage">
+        <div class="flip-card" id="flipCard">
+          <!-- FRONT: MYSTERY CARD -->
+          <div class="flip-face flip-front" id="flipFront">
+            <div class="mystery-shine" aria-hidden="true"></div>
+            <div class="mystery-number mono" id="mysteryNumber">1</div>
+            <div class="mystery-tier-pill" id="mysteryTierPill">NORMAL POWER</div>
+            <p class="mystery-subtitle" id="mysterySubtitle">Mystery card locked in — tap to reveal its power!</p>
+            <button class="btn btn-lg" id="btnFlipCard">
+              <span data-icon="sparkles"></span><span>Reveal Power</span>
+            </button>
+          </div>
+
+          <!-- BACK: REVEALED POWER -->
+          <div class="flip-face flip-back" id="flipBack">
+            <div class="revealed-top">
+              <span class="tier-badge" id="revealedTierBadge">NORMAL POWER</span>
+              <span class="type-badge" id="revealedTypeBadge">ADD</span>
+              <span class="tile-num-tag mono" id="revealedTileNum">#1</span>
+            </div>
+
+            <div class="revealed-hero">
+              <div class="revealed-icon" id="revealedPowerIcon"></div>
+              <div>
+                <h2 id="revealModalTitle">Score Boost</h2>
+                <div class="revealed-value-pill mono" id="revealedValuePill">+5,000</div>
+              </div>
+            </div>
+
+            <p class="revealed-desc" id="revealedDesc"></p>
+            <p class="revealed-rules hidden" id="revealedRules"></p>
+
+            <!-- Interactive Target Selector (only when power requires choice) -->
+            <div class="reveal-targets hidden" id="revealTargetSection">
+              <div class="section-label-row">
+                <label class="field-label" id="revealTargetPrompt">Select Target Team</label>
+                <div class="direction-toggle hidden" id="revealDirectionToggle">
+                  <button type="button" class="dir-btn active" data-dir="FROM_ACTING">Give →</button>
+                  <button type="button" class="dir-btn" data-dir="TO_ACTING">← Take</button>
+                </div>
+              </div>
+              <div class="target-chips" id="revealTargetChips"></div>
+            </div>
+
+            <!-- Live Before -> After Preview -->
+            <div class="impact-preview" id="revealImpactPreview"></div>
+
+            <!-- Validation Errors / Warnings -->
+            <div class="inline-feedback hidden" id="revealFeedback"></div>
+
+            <div class="reveal-footer">
+              <button class="btn btn-ghost hidden" id="btnForceSkipTile">Mark Used &amp; Skip</button>
+              <button class="btn btn-lg btn-primary" id="btnConfirmApply">
+                <span data-icon="check"></span><span>Confirm &amp; Apply</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN POWER EDITOR MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="powerEditorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="editorModalTitle">Edit Power — #<span id="editPowerNumberLabel">1</span></h2>
+          <p class="muted-sm">Configure category, effect, target rules, and custom description.</p>
+        </div>
+        <button class="btn-icon" id="btnClosePowerEditor"><span data-icon="x"></span></button>
+      </div>
+
+      <div class="template-strip" id="quickTemplateStrip"></div>
+
+      <form id="powerEditorForm" class="editor-form">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="editCategory">Power Category</label>
+            <select id="editCategory" class="input">
+              <option value="NORMAL">NORMAL POWER</option>
+              <option value="SUPER">SUPER POWER (Gold)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="editType">Power Type</label>
+            <select id="editType" class="input"></select>
+          </div>
+          <div class="form-field">
+            <label for="editName">Power Name</label>
+            <input type="text" id="editName" class="input" maxlength="40" required />
+          </div>
+          <div class="form-field" id="editValueGroup">
+            <label for="editValue" id="editValueLabel">Point Value</label>
+            <input type="number" step="any" id="editValue" class="input mono" />
+          </div>
+          <div class="form-field">
+            <label for="editTargetMode">Target Rule</label>
+            <select id="editTargetMode" class="input"></select>
+          </div>
+          <div class="form-field hidden" id="editTransferDirGroup">
+            <label for="editTransferDir">Transfer Direction</label>
+            <select id="editTransferDir" class="input">
+              <option value="FROM_ACTING">From Acting Team → Target</option>
+              <option value="TO_ACTING">From Target → Acting Team</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="switch-row compact hidden" id="editIsFullGroup">
+          <input type="checkbox" id="editIsFull" />
+          <div>
+            <strong>Full Eligible Score</strong>
+            <span class="muted-sm">Overrides point value and moves/steals 100% of eligible points.</span>
+          </div>
+        </label>
+
+        <div class="form-field">
+          <label>Eligible Teams Restriction <span class="muted">(leave unchecked for all teams)</span></label>
+          <div class="eligible-team-grid" id="editEligibleTeams"></div>
+        </div>
+
+        <div class="form-field">
+          <label for="editDescription">Power Description</label>
+          <textarea id="editDescription" class="input" rows="2" maxlength="200"></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="editCustomRules">Custom Rules / Notes <span class="muted">(optional)</span></label>
+          <input type="text" id="editCustomRules" class="input" maxlength="160" placeholder="Shown on the reveal card..." />
+        </div>
+
+        <div class="modal-footer between">
+          <div class="footer-left-actions">
+            <button type="button" class="btn btn-sm btn-ghost" id="btnEditorResetOne"><span data-icon="rotate-ccw"></span>Reset Default</button>
+            <button type="button" class="btn btn-sm btn-danger-ghost" id="btnEditorClearOne"><span data-icon="trash"></span>Clear Power</button>
+          </div>
+          <div class="footer-right-actions">
+            <button type="button" class="btn btn-ghost" id="btnEditorCancel">Cancel</button>
+            <button type="submit" class="btn btn-primary"><span data-icon="check"></span>Save Power</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== DUPLICATE POWER MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="duplicateModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Duplicate Power #<span id="dupSourceNum">1</span></h2>
+        <button class="btn-icon" id="btnCloseDuplicate"><span data-icon="x"></span></button>
+      </div>
+      <p class="muted-sm" id="dupSourceSummary"></p>
+      <div class="form-field" style="margin-top:14px;">
+        <label for="dupTargetNum">Copy to Number (1–60)</label>
+        <input type="number" id="dupTargetNum" class="input mono" min="1" max="60" value="2" />
+      </div>
+      <p class="muted-sm" style="margin-top:8px;">This replaces the target number’s existing power configuration with an exact copy (with a unique power ID).</p>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelDuplicate">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmDuplicate"><span data-icon="copy"></span>Duplicate Power</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== NEW GAME MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="newGameModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>Start New Game</h2>
+        <button class="btn-icon" id="btnCloseNewGame"><span data-icon="x"></span></button>
+      </div>
+      <p class="muted-sm">Resets all team scores to their configured starting values, clears selected tiles, and starts a fresh history ledger.</p>
+      <label class="switch-row compact" style="margin-top:16px;">
+        <input type="checkbox" id="newGameShuffleToggle" checked />
+        <div>
+          <strong>Generate Fresh Power Arrangement</strong>
+          <span class="muted-sm">Shuffle all 60 powers cleanly before Round 1.</span>
+        </div>
+      </label>
+      <label class="switch-row compact" style="margin-top:8px;">
+        <input type="checkbox" id="newGameMixToggle" />
+        <div>
+          <strong>Mix Normal &amp; Super Categories</strong>
+          <span class="muted-sm">Otherwise keeps Normal and Super slots separate.</span>
+        </div>
+      </label>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelNewGame">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmNewGame"><span data-icon="play"></span>Launch New Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== WINNER ANNOUNCEMENT MODAL ==================== -->
+  <div class="modal-backdrop hidden" id="winnerModal" role="dialog" aria-modal="true">
+    <div class="modal-card winner-modal-card">
+      <div class="winner-burst" aria-hidden="true"></div>
+      <div class="winner-header">
+        <div class="trophy-halo"><span data-icon="trophy"></span></div>
+        <span class="tier-badge tier-super">GAME COMPLETE</span>
+        <h2 id="winnerTitle">Champion Crowned!</h2>
+        <p class="muted-sm" id="winnerSubtitle"></p>
+      </div>
+      <div class="podium-grid" id="winnerPodium"></div>
+      <div class="winner-stats" id="winnerStats"></div>
+      <div class="modal-footer center">
+        <button class="btn btn-ghost" id="btnWinnerClose">Review Board</button>
+        <button class="btn btn-gold" id="btnWinnerNewGame"><span data-icon="sparkles"></span>Play Again (Shuffle)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION DIALOG ==================== -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm Action</h2>
+        <button class="btn-icon" id="btnConfirmClose"><span data-icon="x"></span></button>
+      </div>
+      <p class="muted-sm" id="confirmMessage"></p>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnConfirmCancel">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmOk">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Celebration Overlay (for Super Power impact flash) -->
+  <div id="superFlashOverlay" class="super-flash-overlay hidden" aria-hidden="true"></div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/powers.js"></script>
+  <script src="js/shuffle.js"></script>
+  <script src="js/scoring.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
