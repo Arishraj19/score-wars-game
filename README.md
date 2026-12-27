@@ -16,8 +16,11 @@ A lightweight, modern, team-based strategy game built with **HTML5, CSS3, Vanill
 8. [Normal vs Super Power Explanation](#normal-vs-super-power-explanation)
 9. [Score Calculation Rules](#score-calculation-rules)
 10. [LocalStorage & Backup Details](#localstorage--backup-details)
-11. [How to Add New Powers](#how-to-add-new-powers)
-12. [Troubleshooting](#troubleshooting)
+11. [Technology Stack](#technology-stack)
+12. [Screenshots](#screenshots)
+13. [How to Add New Powers](#how-to-add-new-powers)
+14. [Future Improvements](#future-improvements)
+15. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -58,7 +61,11 @@ A lightweight, modern, team-based strategy game built with **HTML5, CSS3, Vanill
 
 No build step or package installation is required.
 
-1. Open the folder `D:\gamedeveloper\SCORE WARS GAME`.
+1. Clone this repository or download the project folder:
+   ```bash
+   git clone https://github.com/Arishraj19/score-wars-game.git
+   cd score-wars-game
+   ```
 2. Double-click **`index.html`** to launch it directly in any modern browser (Chrome, Edge, Firefox, Safari).
 
 *Optional:* Serve locally with any static server if you prefer an `http://` origin (recommended for isolated browser storage per origin):
@@ -87,8 +94,24 @@ SCORE WARS GAME/
 │   ├── scoring.js      # Pure simulation, validation, idempotent apply, undo & stats
 │   ├── game.js         # Centralized game state, teams, turn order, lock & lifecycle
 │   └── app.js          # DOM rendering, inline SVG icons, event wiring, modals & toasts
+├── .gitignore          # Excludes local temp files, secrets, IDE caches & OS files
 └── README.md           # Documentation
 ```
+
+---
+
+## Technology Stack
+
+- **HTML5** — Semantic structure, accessible modals, and game grid markup.
+- **CSS3** — Custom properties, dark neon glassmorphism theme, 3D card flip animations, responsive CSS Grid / Flexbox layouts, and `prefers-reduced-motion` support.
+- **Vanilla JavaScript (ES6+)** — Modular zero-dependency architecture split across storage, powers, shuffle, scoring, game state, and UI rendering.
+- **Web Storage API (`localStorage`)** — Automatic persistence, named save snapshots, and JSON backup/restore.
+
+---
+
+## Screenshots
+
+No screenshots are bundled yet. To showcase the UI on GitHub, place captures in a `screenshots/` folder and link them here (for example: Game Board, 3D Power Reveal, Admin Power Editor, and Winner Podium).
 
 ---
 
@@ -211,6 +234,17 @@ Managed by `js/storage.js`:
 4. **Update badge formatting in `js/powers.js`:** Add a `case 'YOUR_TYPE':` in `formatPowerBadge()`.
 5. **Add a filter option in `index.html`:** Append `<option value="YOUR_TYPE">YOUR_TYPE</option>` to `#powerFilterType`.
 6. *(Optional)* Add a preset card to `QUICK_TEMPLATES` in `js/powers.js` so admins can apply it in one click.
+
+---
+
+## Future Improvements
+
+- Optional sound effects and mute toggle for card flips and Super Power reveals.
+- Built-in turn countdown timer with configurable duration.
+- Keyboard navigation across the 1–60 number grid for presenter/projector play.
+- Exportable CSV/PDF match summary report alongside JSON backups.
+- Optional real-time multiplayer / host-display mode using WebSockets.
+- Custom preset packs (e.g., Classroom Edition, High-Stakes Mode, Chaos Mode).
 
 ---
 
